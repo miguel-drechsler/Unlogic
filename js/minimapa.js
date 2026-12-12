@@ -12,7 +12,7 @@
  * Para não confundir pela cor, cada coisa tem uma forma:
  *   portas     traço atravessado + número (vermelho fechada, verde aberta, amarelo selada)
  *   alavancas  círculo com a letra (verde V, vermelho F), depois de catalogadas
- *   terminal   quadrado amarelo "T"      elevador  bloco "S" na borda (vermelho/verde)
+ *   elevador   bloco "S" na borda (vermelho/verde)
  *   criatura   anel pulsando — o sensor só capta quando ela está perto
  *   jogador    seta branca com contorno e cone da lanterna, sempre por cima de tudo
  */
@@ -136,7 +136,7 @@ const Minimapa = (() => {
       dePe(t.x + 0.5, t.z + 0.5, () => { fonte(s * 0.7); g.fillStyle = COR.tinta; g.fillText("S", 0, s * 0.05); });
     }
 
-    // ---- Alavancas (círculo) e terminal (quadrado). Menores que um tile, e encostados na
+    // ---- Alavancas (círculo). Menores que um tile, e encostadas na
     // parede onde estão presos no 3D (sup.dx/dz), não no meio da célula: assim não somem
     // embaixo da seta quando o jogador está na mesma célula.
     const r = s * (local ? 0.36 : 0.52);
@@ -151,15 +151,6 @@ const Minimapa = (() => {
         g.fillText(a.nome, 0, r * 0.1);
       });
     });
-    if (viu(lab.terminal)) {
-      dePe(...naParede(lab.terminal), () => {
-        g.fillStyle = COR.selada;
-        g.fillRect(-r, -r, 2 * r, 2 * r);
-        g.fillStyle = COR.tinta;
-        fonte(r * 1.45);
-        g.fillText("T", 0, r * 0.1);
-      });
-    }
 
     // ---- Criaturas: anel pulsando, só dentro do alcance do sensor (null no modo estudo).
     const criaturas = d.monstros || (d.monstro ? [d.monstro] : []);

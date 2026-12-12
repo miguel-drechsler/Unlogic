@@ -5,7 +5,7 @@
  *   fases.js   -> labirinto.js   mapa procedural + A*
  *   mundo.js                     labirinto em 3D, portas e alavancas ligadas ao motor lógico
  *   jogador.js / monstro.js      primeira pessoa e a criatura
- *   hud.js / som.js              tablet, avisos e áudio sintetizado
+ *   hud.js / som.js              painel das portas, avisos e áudio sintetizado
  *
  * Modos: menu -> jogando <-> pausado, jogando -> susto -> jogando, jogando -> vitoria.
  * Dica de depuração: abra index.html?demo para jogar sem travar o mouse.
@@ -78,14 +78,10 @@
   let guinadaInicial = 0;      // para onde a câmera olha ao nascer (o menu gira a câmera)
   let trocaPendente = null;    // andar escolhido no elevador, ainda não construído
   let alvo = null;             // o que a mira está apontando
-  let tabletAberto = false, visao = { tipo: "geral" };
   let quantidadeMonstros = 1;
-  // A conexão com o terminal é independente da visão do tablet: consultar a ajuda (H),
-  // voltar à geral (0) ou abrir uma tabela não desconecta o jogador do aparelho.
-  let terminalConectado = false;
   let apagao = false, saidaLiberada = false;
   let relogio = 0, tempoSusto = 0;
-  let visto, ultimoTile = -1; // névoa de exploração do minimapa
+  let visto, ultimoTile = -1; // tiles do minimapa (na exposição, o mapa já vem inteiro)
   // Alguns navegadores/ambientes (iframe, preview, políticas de segurança) bloqueiam
   // a Pointer Lock API. Nesse caso o jogo continua com "arrastar para olhar".
   let semTrava = false;
@@ -184,22 +180,16 @@
     atualizarOpcoes();
   });
 
-  // manterDescobertas: ao recomeçar o MESMO andar (captura, R, "Reiniciar andar"), o que
-  // o jogador já encontrou continua no tablet e no minimapa. O conhecimento é dele; só o
-  // puzzle (alavancas, energia, selos, tabelas consultadas) volta ao início. Sem isso,
-  // cada captura obrigava a reexplorar o labirinto inteiro: tédio, não medo.
-  // O mapa é o mesmo (mesma semente), então a névoa do minimapa pode ser copiada.
-  function iniciarFase(indice, manterDescobertas = false) {
-    const antes = manterDescobertas && e && e.indice === indice
-      ? { alavancas: e.alavancasVistas, portas: e.portasVistas, visto }
-      : null;
+  // Versão para exposição: o visitante não estudou lógica e joga poucos minutos, então
+  // nada fica escondido. Todas as alavancas e portas já estão catalogadas (chips e painel)
+  // e o minimapa mostra o andar inteiro desde o começo. Explorar continua necessário para
+  // CHEGAR às alavancas, mas não para descobrir as regras do andar.
+  function iniciarFase(indice) {
     if (mundo) mundo.descartar();
     const fase = FASES[indice];
     e = Estado.criar(fase, indice);
-    if (antes) {
-      e.alavancasVistas = new Set(antes.alavancas);
-      e.portasVistas = new Set(antes.portas);
-    }
+    Object.keys(fase.alavancas).forEach((n) => e.alavancasVistas.add(n));
+    fase.portas.forEach((_, i) => e.portasVistas.add(i));
     quantidadeMonstros = Monstro.quantidade(indice, FASES.length);
     lab = Labirinto.paraFase(fase, indice, quantidadeMonstros);
     mundo = Mundo.construir(cena, lab, e);
@@ -209,33 +199,34 @@
       .find(([x, z]) => mundo.passavel(lab.inicio.x + x, lab.inicio.z + z));
     guinadaInicial = Math.atan2(-dx, -dz);
     jogador.posicionar(centro(lab.inicio.x), centro(lab.inicio.z), guinadaInicial);
-    // Cada criatura tem parâmetros próprios: o grupo cresce, mas nenhuma fica mais
-    // rápida que o jogador, e as tréguas começam em momentos diferentes.
-    const difMonstro = Monstro.dificuldade(indice, FASES.length); // cresce a cada andar
-    monstros.forEach((m, i) => {
-      const ativa = i < quantidadeMonstros;
-      m.grupo.visible = ativa && !modoEstudo;
-      if (ativa) m.reposicionar(lab.monstros[i], Monstro.paraGrupo(difMonstro, quantidadeMonstros, i));
-    });
+    posicionarMonstros();
 
-    visto = Minimapa.novaVisao(lab); // visão nova (a camada desenhada do minimapa é por visão)...
-    if (antes) visto.set(antes.visto); // ...com os tiles que já tinham sido vistos
+    visto = Minimapa.novaVisao(lab);
+    visto.fill(1); // o mapa inteiro, desde o começo
     ultimoTile = -1;
     apagao = false;
     saidaLiberada = false;
     alvo = null;
-    tabletAberto = false;
-    visao = { tipo: "geral" };
-    terminalConectado = false;
     // Toda troca de andar começa com a confirmação do R limpa, mesmo quando ela vem
     // do menu, do elevador ou da morte — não só do atalho de teclado.
     pedidoReinicio = -Infinity;
     Hud.limparAvisos(); // avisos do andar anterior não valem mais
     Hud.barra(e, modoEstudo);
-    Hud.tablet(e, false, visao);
+    Hud.painel(e);
     Hud.dica("");
     Hud.perigo(0);
     Menus.andares(indice, melhores);
+  }
+
+  // Cada criatura volta à sua toca, com a trégua inicial de novo. Cada uma tem parâmetros
+  // próprios: o grupo cresce, mas nenhuma fica mais rápida que o jogador.
+  function posicionarMonstros() {
+    const difMonstro = Monstro.dificuldade(e.indice, FASES.length); // cresce a cada andar
+    monstros.forEach((m, i) => {
+      const ativa = i < quantidadeMonstros;
+      m.grupo.visible = ativa && !modoEstudo;
+      if (ativa) m.reposicionar(lab.monstros[i], Monstro.paraGrupo(difMonstro, quantidadeMonstros, i));
+    });
   }
 
   // Botões do elevador (e setas ↑/↓). O painel responde na hora; o andar 3D só é
@@ -262,19 +253,18 @@
     for (let o = acerto && acerto.object; o; o = o.parent) {
       if (o.userData.interativo) { alvo = o.userData.interativo; break; }
     }
+    // O painel acende o que a mira aponta: a porta, ou as portas que a alavanca mexe.
+    Hud.painel(e, !alvo ? null
+      : alvo.tipo === "porta" ? { porta: alvo.indice }
+      : alvo.tipo === "alavanca" ? { alavanca: alvo.nome } : null);
     if (!alvo) return Hud.dica("");
-    if (alvo.tipo === "terminal") {
-      return Hud.dica(saidaLiberada
-        ? "[E] Terminal — o elevador já está liberado"
-        : "[E] Usar o terminal — Protocolo IMPOSSÍVEL");
-    }
     // Portas e elevador só informam: a mira não "acende", porque não há o que apertar.
     if (alvo.tipo === "porta") {
       const i = alvo.indice;
       return Hud.dica(`Porta ${i + 1} · ${Logica.paraTexto(e.portas[i].arvore)} · ${Estado.situacaoPorta(e, i).toUpperCase()}`, false);
     }
     if (alvo.tipo === "saida") {
-      return Hud.dica(saidaLiberada ? "Elevador LIBERADO — atravesse!" : "Elevador bloqueado: todas as portas abertas (ou seladas) ao mesmo tempo", false);
+      return Hud.dica(saidaLiberada ? "Elevador LIBERADO — atravesse!" : "Elevador bloqueado: abra todas as portas ao mesmo tempo", false);
     }
     const n = alvo.nome, valor = `Alavanca ${n} = ${VF(e.valores[n])}`;
     // Dica de navegação: em quais portas já encontradas esta alavanca aparece.
@@ -289,13 +279,7 @@
 
   // ---------- Jogadas ----------
   function interagir() {
-    if (!alvo || alvo.tipo === "porta" || alvo.tipo === "saida") return;
-    if (alvo.tipo === "terminal") {
-      tabletAberto = true;
-      visao = { tipo: "terminal" };
-      terminalConectado = true;
-      return Hud.tablet(e, true, visao);
-    }
+    if (!alvo || alvo.tipo !== "alavanca") return;
     const nome = alvo.nome;
     const r = Estado.virar(e, nome);
     if (!r.ok) {
@@ -316,27 +300,6 @@
     depoisDaJogada();
   }
 
-  function acusar(i) {
-    if (!e.portasVistas.has(i)) return Hud.aviso(`Porta ${i + 1} ainda não foi encontrada.`, "ruim");
-    const r = Estado.acusar(e, i);
-    if (!r.ok) {
-      if (r.motivo === "vitoria") return Hud.aviso("O elevador já está liberado. Siga para a saída.", "bom");
-      if (r.motivo === "sem-energia") return Hud.aviso("Sem energia para acusar outra porta.", "ruim");
-      return Hud.aviso(`A porta ${i + 1} já está selada.`);
-    }
-    if (r.correto) {
-      Som.acerto();
-      Hud.aviso(`Correto! A porta ${i + 1} é uma contradição: falsa em todas as valorações. Selada.`, "bom");
-    } else {
-      Som.negado();
-      const motivo = r.tipo === "tautologia"
-        ? "é verdadeira em TODAS as linhas (tautologia)"
-        : "é verdadeira em pelo menos uma linha da tabela-verdade";
-      Hud.aviso(`Errado: a porta ${i + 1} ${motivo}. −1 de energia.`, "ruim");
-    }
-    depoisDaJogada();
-  }
-
   // Depois de qualquer mudança lógica: portas reagem na hora e checamos vitória/apagão.
   function depoisDaJogada() {
     const mudaram = mundo.sincronizar(e);
@@ -345,7 +308,7 @@
       Som.porta(0.25 + 0.75 * limitar(1 - perto / 30));
     }
     Hud.barra(e, modoEstudo);
-    Hud.tablet(e, tabletAberto, visao);
+    Hud.painel(e);
 
     const situacao = Estado.situacao(e);
     if (situacao === "vitoria" && !saidaLiberada) {
@@ -365,36 +328,6 @@
           : "A energia que resta não abre mais todas as portas. O sistema entrou em colapso. Ele está vindo.", "ruim");
       }
     }
-  }
-
-  // O jogador só "sabe" o que já viu de perto: alimenta os chips e o tablet.
-  // "De perto" = no tile ao lado, ou até 3 tiles em linha reta por um corredor livre.
-  function descobrir(tx, tz) {
-    const vizinho = (t) => {
-      const dx = t.x - tx, dz = t.z - tz, d = Math.abs(dx) + Math.abs(dz);
-      if (d <= 1) return true;
-      if (d > 3 || (dx && dz)) return false;
-      for (let k = 1; k < d; k++) {
-        if (lab.tiles[(tz + Math.sign(dz) * k) * lab.L + tx + Math.sign(dx) * k] !== Labirinto.CHAO) return false;
-      }
-      return true;
-    };
-    let novo = false;
-    for (const a of mundo.alavancas) {
-      if (e.alavancasVistas.has(a.nome) || !vizinho(a.sup)) continue;
-      e.alavancasVistas.add(a.nome);
-      const portas = Estado.portasComVariavel(e, a.nome).filter((i) => e.portasVistas.has(i));
-      const onde = portas.length ? ` Aparece nas portas ${portas.map((i) => i + 1).join(", ")}.` : "";
-      Hud.aviso(`Alavanca ${a.nome} catalogada: vale ${VF(e.valores[a.nome])}${a.presa ? " e está presa (premissa)" : ""}.${onde}`);
-      novo = true;
-    }
-    mundo.portas.forEach((p, i) => {
-      if (e.portasVistas.has(i) || !vizinho(p.tile)) return;
-      e.portasVistas.add(i);
-      Hud.aviso(`Porta ${i + 1} catalogada no tablet (TAB).`);
-      novo = true;
-    });
-    if (novo) { Hud.barra(e, modoEstudo); Hud.tablet(e, tabletAberto, visao); }
   }
 
   // Tile que o monstro deve perseguir. Se o jogador está encostado numa porta fechada,
@@ -422,18 +355,7 @@
       ultimoTile = tz * lab.L + tx;
       Minimapa.revelar(lab, visto, tx, tz);
     }
-    descobrir(tx, tz);
     mirar();
-
-    if (terminalConectado && tabletAberto) { // afastou-se do terminal: desconecta, qualquer que seja a visão do tablet
-      const t = lab.terminal;
-      if (Math.hypot(centro(t.x) - pos.x, centro(t.z) - pos.z) > 4.5) {
-        terminalConectado = false;
-        visao = { tipo: "geral" };
-        tabletAberto = false;
-        Hud.tablet(e, false, visao);
-      }
-    }
 
     // Vitória: atravessar a porta do elevador.
     const s = lab.saida;
@@ -452,7 +374,6 @@
         tileJogador: tileAlvo(tx, tz),
         furia: apagao,
         erros: e.viradasErradas + e.erros,
-        tablet: tabletAberto, // a luz do tablet atrai: caçando, ela acelera
         aoPisar: (d) => Som.passoMonstro(limitar(1 - d / 18)),
         aoAvistar: () => Som.rugido(),
       };
@@ -500,7 +421,6 @@
   function capturado(indice = 0) {
     modo = "susto";
     tempoSusto = 0;
-    Hud.tablet(e, false, visao);
     Hud.dica("");
     camera.rotation.x = 0;
     monstros[indice >= 0 && indice < quantidadeMonstros ? indice : 0].encarar(camera);
@@ -515,11 +435,17 @@
     if (tempoSusto < 1.5) return;
     camera.rotation.z = 0;
     Hud.susto(false);
-    const semEnergia = apagao;
-    iniciarFase(e.indice, true);
-    Hud.aviso(semEnergia
-      ? "Sem energia, no escuro, ele te achou. Pense antes de virar cada alavanca."
-      : "A criatura te pegou. O andar recomeçou, mas o que você encontrou continua no tablet.", "ruim");
+    // Na exposição, ser pego não apaga o raciocínio do visitante: ele volta ao começo do
+    // andar e as criaturas voltam às tocas (com a trégua de novo), mas as alavancas e a
+    // energia ficam como estavam. Só o apagão, quando já não há solução, recomeça o andar.
+    if (apagao) {
+      iniciarFase(e.indice);
+      Hud.aviso("Sem energia, no escuro, ele te achou. O andar recomeçou: pense antes de virar cada alavanca.", "ruim");
+    } else {
+      jogador.posicionar(centro(lab.inicio.x), centro(lab.inicio.z), guinadaInicial);
+      posicionarMonstros();
+      Hud.aviso("A criatura te pegou! Você voltou ao começo do andar, mas as alavancas continuam como estavam.", "ruim");
+    }
     if (controles.isLocked || semTrava || DEMO) modo = "jogando";
     else pausar();
   }
@@ -530,7 +456,6 @@
     Som.vitoria();
     Som.monstro(0, 0, false);
     Hud.perigo(0);
-    Hud.tablet(e, false, visao);
     const pts = Estado.pontuacao(e);
     if (!modoEstudo) {
       melhores[e.indice] = Math.max(melhores[e.indice] || 0, pts);
@@ -543,7 +468,7 @@
     const provas = e.portas.map((p, i) => e.seladas.has(i)
       ? `<li>Porta ${i + 1}: contradição — selada</li>`
       : `<li>Porta ${i + 1}: ${Logica.paraTexto(p.arvore, (n) => VF(e.valores[n]))} = <b class="v">V</b></li>`).join("");
-    const { PONTOS_BASE, CUSTO_TABELA, CUSTO_ERRO } = Estado;
+    const { PONTOS_BASE } = Estado;
     const folga = Estado.folgaDaFase(e.fase);
     const ultima = e.indice === FASES.length - 1;
     const repetir = ["Jogar este andar de novo", () => { iniciarFase(e.indice); entrar(); }];
@@ -555,14 +480,12 @@
     Hud.telaFim(true, {
       titulo: `Andar ${nomeDoAndar(e.indice)} vencido`,
       corpo: `
-        <p>Valoração final: ${valoracao} · tempo ${Math.round(e.tempo)} s</p>
+        <p>Alavancas: ${valoracao} · tempo ${Math.round(e.tempo)} s</p>
         ${notaEstudo}
         <ul class="provas">${provas}</ul>
         <table class="pontuacao">
           <tr><td>Base</td><td>${PONTOS_BASE}</td></tr>
           <tr><td>Folga de energia preservada (${Math.min(e.energia, folga)} de ${folga})</td><td>+${Estado.bonusEnergia(e)}</td></tr>
-          <tr><td>Tabelas consultadas (${e.tabelasVistas.size} × ${CUSTO_TABELA})</td><td>−${CUSTO_TABELA * e.tabelasVistas.size}</td></tr>
-          <tr><td>Acusações erradas (${e.erros} × ${CUSTO_ERRO})</td><td>−${CUSTO_ERRO * e.erros}</td></tr>
           <tr class="soma"><td>Pontos do andar</td><td>${pts}</td></tr>
         </table>`,
       botoes: ultima
@@ -579,8 +502,8 @@
       corpo: `
         <p>Andares vencidos: <b>${melhores.filter((p) => p !== null).length} de ${FASES.length}</b></p>
         <p>Pontuação total: <b class="v">${total}</b> de ${maximo} possíveis.</p>
-        <p>Pontuação máxima = resolver cada andar com o mínimo de viradas, sem tabelas e sem
-        acusações erradas: só raciocínio lógico.</p>`,
+        <p>Pontuação máxima = abrir as portas de cada andar sem desperdiçar energia:
+        pensar antes de virar cada alavanca.</p>`,
       botoes: [
         // Recomeçar a subida NÃO apaga os recordes: eles são o histórico do jogador.
         [`Recomeçar do andar ${nomeDoAndar(0)}`, () => { iniciarFase(0); entrar(); }],
@@ -725,7 +648,7 @@
     jogar,
     escolherAndar,
     continuar: entrar,
-    reiniciar: () => { iniciarFase(e.indice, true); entrar(); },
+    reiniciar: () => { iniciarFase(e.indice); entrar(); },
     sairParaMenu: voltarAoMenu,
     mudarOpcao: aplicarOpcoes,
   }, opcoes);
@@ -773,20 +696,6 @@
   const CONFIRMA_R = 2500;        // ms para o segundo toque no R
   let pedidoReinicio = -Infinity; // quando foi o primeiro toque
 
-  function digito(n) {
-    // 0 volta à visão geral de qualquer visão do tablet, inclusive do terminal
-    // (onde 1–9 acusam portas): é o que os controles do README prometem.
-    if (n === 0) visao = { tipo: "geral" };
-    else if (visao.tipo === "terminal") { if (n >= 1 && n <= e.portas.length) acusar(n - 1); return; }
-    else if (n > e.portas.length) return;
-    else if (!e.portasVistas.has(n - 1)) return Hud.aviso(`Porta ${n} ainda não foi encontrada.`, "ruim");
-    else {
-      if (Estado.verTabela(e, n - 1)) Hud.aviso(`Tabela-verdade da porta ${n} consultada: −${Estado.CUSTO_TABELA} pontos.`);
-      visao = { tipo: "tabela", porta: n - 1 };
-    }
-    Hud.tablet(e, tabletAberto, visao);
-  }
-
   document.addEventListener("keydown", (ev) => {
     // F: tela cheia de qualquer tela (a tecla é um gesto do jogador, então o navegador aceita).
     if (ev.code === "KeyF" && !ev.repeat && modo !== "susto" && ev.target.type !== "range") {
@@ -801,20 +710,6 @@
     if (ev.repeat) return;
     if (ev.code === "KeyP") {
       pedirPausa();
-    } else if (ev.code === "Tab") {
-      tabletAberto = !tabletAberto;
-      if (!tabletAberto) terminalConectado = false; // fechar o tablet encerra a conexão com o terminal
-      visao = { tipo: "geral" };
-      Hud.tablet(e, tabletAberto, visao);
-    } else if (ev.code === "KeyH") {
-      // Abre o tablet já na referência dos conectivos; H de novo volta.
-      if (!tabletAberto) {
-        tabletAberto = true;
-        visao = { tipo: "ajuda" };
-      } else {
-        visao = visao.tipo === "ajuda" ? { tipo: "geral" } : { tipo: "ajuda" };
-      }
-      Hud.tablet(e, tabletAberto, visao);
     } else if (ev.code === "KeyR") {
       // Reinício rápido do andar: útil no modo estudo e depois de um apagão. O R fica
       // ao lado do E (interagir), então pede um segundo toque, como o botão da pausa.
@@ -824,8 +719,8 @@
         pedidoReinicio = agora;
         return void Hud.aviso("Aperte R de novo para reiniciar o andar (as alavancas e a energia voltam ao início).", "ruim");
       }
-      iniciarFase(e.indice, true); // também limpa o pedido de confirmação pendente
-      Hud.aviso("Andar reiniciado. O que você já tinha encontrado continua no tablet.", "");
+      iniciarFase(e.indice); // também limpa o pedido de confirmação pendente
+      Hud.aviso("Andar reiniciado: alavancas e energia voltaram ao início.", "");
     } else if (ev.code === "KeyK") {
       mudo = Som.alternarMudo();
       atualizarOpcoes();
@@ -835,28 +730,12 @@
       alternarMapa();
     } else if (ev.code === "KeyE") {
       interagir();
-    } else if (tabletAberto) {
-      const d = /^(?:Digit|Numpad)(\d)$/.exec(ev.code);
-      if (d) digito(Number(d[1]));
-      // com o mouse travado não há barra de rolagem: o tablet rola pelo teclado
-      else if (ev.code === "PageDown") $("tabletCorpo").scrollTop += 220;
-      else if (ev.code === "PageUp") $("tabletCorpo").scrollTop -= 220;
     }
   });
   document.addEventListener("mousedown", (ev) => {
     // Com arrasto para olhar, quem decide se foi clique ou arrasto é o pointerup.
     if (!semTrava && modo === "jogando" && ev.button === 0 && (controles.isLocked || DEMO)) interagir();
   });
-  // A roda rola o tablet tanto com o mouse travado (sem cursor sobre ele) quanto no
-  // modo de arrastar para olhar. Nesse modo o navegador já rola o tablet naturalmente
-  // quando o cursor está sobre ele; só rolamos por código quando ele está fora.
-  document.addEventListener("wheel", (ev) => {
-    if (modo !== "jogando" || !tabletAberto) return;
-    const corpo = $("tabletCorpo");
-    if (corpo.contains(ev.target)) return;
-    corpo.scrollTop += ev.deltaY;
-  }, { passive: true });
-
   // ---------- Resolução dinâmica ----------
   // Média móvel do tempo de quadro. Abaixo de ~40 FPS reduz a resolução interna em degraus;
   // com folga, sobe de volta — mas devagar, para não ficar oscilando entre dois degraus.
@@ -914,7 +793,6 @@
       get modo() { return modo; }, get modoEstudo() { return modoEstudo; },
       get melhores() { return melhores; }, get pixel() { return pixel; },
       get modoMapa() { return modoMapa; }, get escSeguro() { return escSeguro; },
-      get tabletAberto() { return tabletAberto; },
       monstros,
       get quantidadeMonstros() { return quantidadeMonstros; },
     };

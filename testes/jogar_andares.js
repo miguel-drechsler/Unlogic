@@ -8,7 +8,7 @@
  * Confere que os andares continuam vencíveis com a dificuldade da criatura de cada um.
  * O bot joga como alguém que já conhece o mapa e a solução, mas não sabe prever a criatura:
  *   - vai até cada alavanca da solução mais curta e a vira com E (nunca erra a virada);
- *   - sela as contradições no terminal e atravessa o elevador;
+ *   - sela as contradições no terminal (se houver) e atravessa o elevador;
  *   - se a criatura está caçando e chega perto (ou, em qualquer modo, quase encosta),
  *     foge para o vizinho mais longe dela (andando; só corre, com Shift, a 2 tiles ou menos).
  * Ele anda pelas mesmas teclas e colisão do jogador. O único atalho é de conhecimento:
@@ -45,7 +45,7 @@ function botAndar(indice, { passos, limite }) {
     if (d.modoEstudo) return resolver({ erro: "modo estudo ligado" });
     d.passos = passos;
 
-    let e = null, tarefas = [], mira = 0, tempo = 0, capturas = 0, cacadas = 0, cacando = false;
+    let e = null, tarefas = [], mira = 0, tempo = 0, capturas = 0, cacadas = 0, cacando = false, emSusto = false;
     let maisPerto = Infinity, fugindo = 0;
 
     function planejar() {
@@ -93,18 +93,32 @@ function botAndar(indice, { passos, limite }) {
 
     d.aoPasso = () => {
       if (d.modo === "vitoria") return fim(true);
-      if (d.modo !== "jogando") return teclas([]); // susto: a fase vai recomeçar
-      if (d.e !== e) { if (e) capturas++; planejar(); }
+      // Susto: o jogador volta ao começo do andar (as alavancas ficam) ou, no apagão, o
+      // andar recomeça (d.e muda e o plano é refeito). Conta cada captura uma vez.
+      if (d.modo !== "jogando") {
+        if (d.modo === "susto" && !emSusto) { capturas++; emSusto = true; }
+        return teclas([]);
+      }
+      emSusto = false;
+      if (d.e !== e) planejar();
       tempo += 1 / 30;
       if (tempo > limite) return fim(false);
 
       const lab = d.lab, passa = d.mundo.passavel, pos = d.jogador.pos;
       const meu = { x: Math.floor(pos.x / T), z: Math.floor(pos.z / T) };
-      const mp = d.monstro.grupo.position;
-      maisPerto = Math.min(maisPerto, Math.hypot(mp.x - pos.x, mp.z - pos.z));
-      const dm = Labirinto.distancias(lab, { x: Math.floor(mp.x / T), z: Math.floor(mp.z / T) }, passa);
-      const em = (t) => dm[t.z * lab.L + t.x];
-      const caca = d.monstro.modo === "caca";
+      // Todas as criaturas do andar: a fuga usa, em cada tile, a distância até a mais perto.
+      const ativas = d.monstros.slice(0, d.quantidadeMonstros);
+      const mapas = ativas.map((m) => {
+        const mp = m.grupo.position;
+        maisPerto = Math.min(maisPerto, Math.hypot(mp.x - pos.x, mp.z - pos.z));
+        return Labirinto.distancias(lab, { x: Math.floor(mp.x / T), z: Math.floor(mp.z / T) }, passa);
+      });
+      const em = (t) => {
+        let menor = -1;
+        for (const dm of mapas) { const v = dm[t.z * lab.L + t.x]; if (v >= 0 && (menor < 0 || v < menor)) menor = v; }
+        return menor;
+      };
+      const caca = ativas.some((m) => m.modo === "caca");
       if (caca && !cacando) cacadas++;
       cacando = caca;
 

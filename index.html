@@ -31,13 +31,18 @@
 
     <div id="rodape">
       <div id="folego"><span id="folegoNivel"></span></div>
-      <span>WASD andar · SHIFT correr · E / clique interagir · TAB tablet · H conectivos · R R reiniciar · M minimapa · K som · F tela cheia · P ou ESC pausar</span>
+      <span>WASD andar · SHIFT correr · E / clique virar alavanca · R R reiniciar · M minimapa · K som · F tela cheia · P ou ESC pausar</span>
       <span id="somEstado" class="som">SOM LIGADO</span>
     </div>
 
-    <aside id="tablet" hidden>
-      <header><span>LAB-OS · TABLET</span><span class="ponto"></span></header>
-      <div id="tabletCorpo"></div>
+    <!-- Painel fixo das portas: substitui o tablet. Cada porta mostra a fórmula, a leitura
+         em português, a conta com os valores de agora e se está aberta (hud.js). -->
+    <aside id="painel" aria-label="Portas do andar">
+      <header><span>PORTAS</span><span id="painelContagem"></span></header>
+      <ol id="painelPortas"></ol>
+      <p id="painelElevador"></p>
+      <p class="legenda"><b>¬</b> não · <b>∧</b> e · <b>∨</b> ou · <b>→</b> se… então<br>
+        <b class="v">V</b> cabo para cima · <b class="f">F</b> cabo para baixo</p>
     </aside>
   </div>
 
@@ -65,17 +70,17 @@
               <div>
                 <h3>O objetivo</h3>
                 <ul>
-                  <li>Cada alavanca é uma variável: cabo para cima vale <b class="v">V</b>, para baixo vale <b class="f">F</b>. Virar custa 1 de energia.</li>
-                  <li>Cada porta abre na hora em que a fórmula do painel dela fica verdadeira.</li>
+                  <li>Cada alavanca tem uma letra: cabo para cima vale <b class="v">V</b> (verdadeiro), para baixo vale <b class="f">F</b> (falso). Virar custa 1 de energia.</li>
+                  <li>Cada porta tem uma frase lógica e abre na hora em que a frase fica verdadeira. O painel à direita mostra todas as portas, a frase em português e a conta com os valores de agora.</li>
                   <li>O elevador libera quando todas as portas estão abertas ao mesmo tempo.</li>
                 </ul>
               </div>
               <div>
                 <h3>O perigo</h3>
                 <ul>
-                  <li>Algo patrulha o andar e escuta todos os movimentos.</li>
-                  <li>Uma virada errada só deixará a criatura mais rápida.</li>
-                  <li>A luz do tablet chama atenção: com ele aberto, a criatura caça mais rápido.</li>
+                  <li>Algo patrulha o andar e escuta o barulho das alavancas.</li>
+                  <li>Se ela te pegar, você volta ao começo do andar, mas as alavancas ficam como estavam.</li>
+                  <li>Uma virada errada deixa a criatura mais rápida. Correr (Shift) sempre é mais rápido que ela.</li>
                   <li>Se a energia não der mais para abrir tudo, as luzes se apagam. É hora de CORRER!</li>
                 </ul>
               </div>

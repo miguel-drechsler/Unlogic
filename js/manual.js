@@ -30,7 +30,7 @@ const Manual = (() => {
       "Mesmo assim, sem erros seus, ela caça mais devagar que o seu passo.",
   };
 
-  // Na ordem da precedência (a mesma da referência do tablet, tecla H).
+  // Na ordem da precedência (a mesma da legenda do painel das portas).
   const CONECTIVOS = [
     { op: "nao", simbolo: "¬", nome: "não" },
     { op: "e", simbolo: "∧", nome: "e" },

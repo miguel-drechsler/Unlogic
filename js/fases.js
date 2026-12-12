@@ -1,6 +1,13 @@
 /*
  * fases.js — Os 5 andares do jogo, na ordem em que são jogados: do −4 (o fundo) ao T (a saída)
  *
+ * VERSÃO PARA EXPOSIÇÃO (público que nunca estudou lógica): fórmulas curtas, só
+ * ¬ (não), ∧ (e), ∨ (ou) e → (se… então); 3 ou 4 alavancas; nenhuma porta impossível
+ * (contradição) nem sempre aberta (tautologia), porque o terminal "Impossível!" saiu
+ * do jogo junto com o tablet; e energia com folga de 4 em todo andar (dá para errar
+ * duas viradas e desfazê-las). Um novo conectivo de cada vez:
+ *   −4: e, não    −3: ou    −2: tudo junto, com parênteses    −1: se… então    T: final
+ *
  * Para criar uma fase nova, basta adicionar um objeto nesta lista:
  *   alavancas : valor inicial de cada alavanca (true = V, false = F)
  *   presas    : alavancas que o jogador NÃO pode mexer (funcionam como premissas)
@@ -8,31 +15,52 @@
  *   energia   : quantas vezes o jogador pode virar uma alavanca
  *   manual    : (opcional) texto escrito à mão para o bloco "Neste andar" do manual.
  *               O resto do bloco é gerado sozinho (manual.js). Nunca escreva a solução aqui.
+ * Não use contradições: sem o terminal, uma porta que nunca abre trava o andar
+ * (a suíte testes/testes.html reprova a fase).
  *
  * Rode  node testes/verificador_fases.js  para conferir se todas as fases têm solução
  * com a energia disponível, e  node testes/verificar_regras.js  para simular a partida.
  *
- * Dificuldade crescente (viradas mínimas / energia), por andar:
- *   −4: 3/7   −3: 3/7   −2: 4/6   −1: 3/5 + 2 portas a selar   T: 4/5 + 1 porta a selar
- * Energia conta VIRADAS, não alavancas nem portas. Uma virada errada custa 2 de energia
- * (ida e volta), uma acusação errada no terminal custa 1. Então a folga de 4 dos andares
- * −4 e −3 perdoa dois erros; a folga de 2 dos andares −2 e −1 perdoa um; a folga de 1
- * do andar T só perdoa uma acusação errada no terminal.
+ * Viradas mínimas / energia, por andar:   −4: 2/6   −3: 3/7   −2: 3/7   −1: 2/6   T: 4/8
  * Evite chamar uma alavanca de V ou F: confunde com os valores.
  */
 const FASES = [
   {
     titulo: "Primeiro contato",
-    conceito: "Conjunção, disjunção e negação",
+    conceito: "E (∧) e NÃO (¬)",
     texto:
-      "A porta abre quando a fórmula da fechadura é VERDADEIRA. " +
-      "P ∧ Q só é verdadeira se as duas partes forem; P ∨ Q basta uma; ¬P inverte o valor. " +
-      "Cuidado com a negação de um parêntese: ¬(P ∧ Q) só é falsa quando as DUAS são verdadeiras. " +
-      "Abra as quatro portas ao mesmo tempo.",
+      "Cada porta abre quando a frase dela fica VERDADEIRA (V). " +
+      "Alavanca com o cabo para cima vale V; para baixo, F. " +
+      "“A ∧ B” (A e B) pede as duas para cima. “¬C” (não C) pede C para baixo. " +
+      "Abra as três portas ao mesmo tempo para liberar o elevador.",
     manual:
-      "Primeiro andar: explore antes de mexer. Cada alavanca e cada porta que você vê de perto " +
-      "vai para o tablet (TAB), com a fórmula já preenchida pelos valores que você conhece.",
-    // Solução única: A=V B=F C=V D=F
+      "O painel à direita mostra cada porta, a frase dela em português e a conta com os " +
+      "valores de agora. Olhe o painel antes de virar: cada virada gasta energia.",
+    // Solução única: A=V B=V C=F (2 viradas: A e C)
+    alavancas: { A: false, B: true, C: true },
+    presas: [],
+    portas: ["A", "A & B", "!C"],
+    energia: 6,
+  },
+  {
+    titulo: "Um ou outro",
+    conceito: "OU (∨)",
+    texto:
+      "“A ∨ B” (A ou B) abre com pelo menos uma das duas para cima — ou as duas. " +
+      "Algumas portas já começam abertas: cuidado para não fechá-las ao virar outra alavanca.",
+    // Mais curtas (3 viradas): A=F B=V C=F D=F ou A=V B=V C=V D=F
+    alavancas: { A: true, B: false, C: false, D: true },
+    presas: [],
+    portas: ["A | B", "!A | C", "!D", "B | D"],
+    energia: 7,
+  },
+  {
+    titulo: "Tudo junto",
+    conceito: "E, OU, NÃO e parênteses",
+    texto:
+      "Agora as frases misturam tudo. Resolva primeiro o que está entre parênteses, " +
+      "como numa conta. “¬(C ∧ D)” só fecha quando C e D estão as duas para cima.",
+    // Solução única: A=V B=F C=V D=F (3 viradas: A, B e C)
     alavancas: { A: false, B: true, C: false, D: false },
     presas: [],
     portas: ["A & !B", "B | C", "!(C & D)", "(A | D) & !(B & C)"],
@@ -40,76 +68,27 @@ const FASES = [
   },
   {
     titulo: "Se... então",
-    conceito: "Condicional (→)",
+    conceito: "SE… ENTÃO (→)",
     texto:
-      "P → Q só é FALSA quando P é verdadeira e Q é falsa. " +
-      "Se P for falsa, a condicional é verdadeira, não importa Q — desligar o antecedente " +
-      "costuma ser mais barato do que satisfazer o consequente. " +
-      "Há mais de uma saída, mas só uma cabe em três viradas.",
-    // Mais curta (3 viradas): A=F C=V E=F, mantendo B=F e D=V
-    alavancas: { A: true, B: false, C: false, D: true, E: true },
+      "“A → B” (se A, então B) é uma promessa: só é quebrada quando A está para cima " +
+      "e B para baixo. Com A para baixo, a promessa vale de qualquer jeito.",
+    // Mais curtas (2 viradas): A=F B=F C=V ou A=V B=V C=V
+    alavancas: { A: true, B: false, C: false },
     presas: [],
-    portas: ["A -> B", "B -> (C & !D)", "!C -> E", "E -> (A & D)", "(A -> D) -> C"],
-    energia: 7,
-  },
-  {
-    titulo: "Se, e somente se",
-    conceito: "Bicondicional (↔)",
-    texto:
-      "P ↔ Q é verdadeira quando P e Q têm o MESMO valor; ¬(P ↔ Q), quando têm valores diferentes. " +
-      "Quase todas as portas já estão abertas — e é esse o problema: cada alavanca que você vira " +
-      "abre uma e fecha outras. Monte a cadeia inteira de dependências antes de tocar em qualquer coisa.",
-    // Solução única: A=F B=V C=V D=V E=F (4 viradas: A, B, C, E)
-    alavancas: { A: true, B: false, C: false, D: true, E: true },
-    presas: [],
-    portas: ["A <-> !B", "(B <-> C) <-> D", "!(C <-> E)", "(A & D) <-> E", "C <-> (A -> E)"],
+    portas: ["A -> B", "B -> C", "C"],
     energia: 6,
   },
   {
-    titulo: "As portas impossíveis",
-    conceito: "Tautologia e contradição",
+    titulo: "A saída",
+    conceito: "Tudo o que você aprendeu",
     texto:
-      "Duas portas são CONTRADIÇÕES: falsas em todas as linhas da tabela-verdade, nunca abrem. " +
-      "Encontre-as e sele-as no terminal “Impossível!” (errar custa energia). " +
-      "Uma porta é uma TAUTOLOGIA e está sempre aberta. " +
-      "E atenção: uma das portas só PARECE impossível — ela abre em exatamente uma linha.",
-    // Portas 2 e 5 são contradições; a 3 é tautologia (silogismo hipotético);
-    // a 4 é a isca: só abre com A=V B=F C=V D=F, que é a solução do andar.
+      "Último andar: a saída do laboratório. As portas usam e, ou, não e se… então. " +
+      "Comece pela porta mais simples: ela diz exatamente como deixar duas alavancas.",
+    // Solução única: A=V B=F C=V D=V (4 viradas)
     alavancas: { A: false, B: true, C: false, D: false },
     presas: [],
-    portas: [
-      "(A | B) -> (C & !D)",
-      "(A -> B) & (B -> C) & A & !C",
-      "((A -> B) & (B -> C)) -> (A -> C)",
-      "!(A -> B) & (C <-> A) & !D",
-      "(A <-> B) & (B <-> !C) & (C <-> A)",
-      "D -> !A",
-    ],
-    energia: 5,
-  },
-  {
-    titulo: "Premissas",
-    conceito: "Modus ponens, modus tollens e silogismo disjuntivo",
-    texto:
-      "As alavancas com grade estão presas: são PREMISSAS (P é verdadeira, Q é falsa). " +
-      "Modus ponens: de P e P → X, conclua X. Modus tollens: de ¬Q e X → Q, conclua ¬X. " +
-      "Silogismo disjuntivo: de X ∨ Y e ¬X, conclua Y. " +
-      "Deduza A, B, C e D — e desconfie de uma porta que contradiz as próprias premissas. " +
-      "Não há energia sobrando para tentativa e erro.",
-    // Dedução: P → (A ∨ B) dá A ∨ B; A → Q e ¬Q dão ¬A; logo B; (C ∧ P) → Q dá ¬C;
-    // B → (C ↔ ¬D) dá D. Solução única: A=F B=V C=F D=V. A porta 7 é contradição.
-    alavancas: { A: true, B: false, C: true, D: false, P: true, Q: false },
-    presas: ["P", "Q"],
-    portas: [
-      "P -> (A | B)",
-      "A -> Q",
-      "B -> (C <-> !D)",
-      "(C & P) -> Q",
-      "(D | A) -> B",
-      "(B & !C) -> (Q | D)",
-      "(P -> Q) & P & !Q",
-    ],
-    energia: 5,
+    portas: ["A & !B", "B | C", "C -> D", "!(B & D)"],
+    energia: 8,
   },
 ];
 

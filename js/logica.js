@@ -18,8 +18,8 @@
  * Precedência (da mais forte para a mais fraca): ¬, ∧, ∨, →, ↔
  * A condicional associa à direita: A → B → C  =  A → (B → C)
  *
- * Além do parser e da avaliação, o motor expõe `subformulas`, usado pelo tablet
- * para mostrar a avaliação passo a passo (de dentro para fora) de uma fórmula.
+ * Além do parser e da avaliação, o motor expõe `emPalavras` (a fórmula lida em
+ * português, no painel das portas) e `subformulas` (avaliação de dentro para fora).
  */
 const Logica = (() => {
   const SIMBOLO = { nao: "¬", e: "∧", ou: "∨", imp: "→", bi: "↔" };
@@ -140,18 +140,36 @@ const Logica = (() => {
   }
 
   // ---------- 7. Escrita da fórmula ----------
+  function precisaParenteses(filho, pai) {
+    if (filho.op === "var" || filho.op === "nao") return false;
+    if (pai.op === "nao") return true;
+    return filho.op !== pai.op || pai.op === "imp" || pai.op === "bi";
+  }
+
   // `mostrarVar` permite trocar cada variável por outra coisa (ex.: V/F colorido).
   function paraTexto(f, mostrarVar = (n) => n) {
-    function precisaParenteses(filho, pai) {
-      if (filho.op === "var" || filho.op === "nao") return false;
-      if (pai.op === "nao") return true;
-      return filho.op !== pai.op || pai.op === "imp" || pai.op === "bi";
-    }
     function escrever(no, pai) {
       let s;
       if (no.op === "var") s = mostrarVar(no.nome);
       else if (no.op === "nao") s = SIMBOLO.nao + escrever(no.arg, no);
       else s = `${escrever(no.esq, no)} ${SIMBOLO[no.op]} ${escrever(no.dir, no)}`;
+      return pai && precisaParenteses(no, pai) ? `(${s})` : s;
+    }
+    return escrever(f, null);
+  }
+
+  // A mesma fórmula lida em português, para quem nunca viu os símbolos:
+  //   A ∧ ¬B  ->  "A e não B"      ¬(C ∧ D)  ->  "não (C e D)"
+  //   A → B   ->  "se A, então B"  A ↔ B     ->  "A se e só se B"
+  // Os parênteses são os mesmos de paraTexto, então a leitura nunca muda o sentido.
+  const PALAVRA = { e: "e", ou: "ou", bi: "se e só se" };
+  function emPalavras(f) {
+    function escrever(no, pai) {
+      let s;
+      if (no.op === "var") s = no.nome;
+      else if (no.op === "nao") s = "não " + escrever(no.arg, no);
+      else if (no.op === "imp") s = `se ${escrever(no.esq, no)}, então ${escrever(no.dir, no)}`;
+      else s = `${escrever(no.esq, no)} ${PALAVRA[no.op]} ${escrever(no.dir, no)}`;
       return pai && precisaParenteses(no, pai) ? `(${s})` : s;
     }
     return escrever(f, null);
@@ -178,7 +196,7 @@ const Logica = (() => {
     return lista;
   }
 
-  return { ler, avaliar, variaveis, tabelaVerdade, classificar, paraTexto, subformulas, SIMBOLO };
+  return { ler, avaliar, variaveis, tabelaVerdade, classificar, paraTexto, emPalavras, subformulas, SIMBOLO };
 })();
 
 if (typeof module !== "undefined") module.exports = Logica;

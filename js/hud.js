@@ -1,10 +1,8 @@
 /*
- * hud.js — Interface sobreposta ao 3D: bateria, alavancas catalogadas, avisos e o Tablet
+ * hud.js — Interface sobreposta ao 3D: bateria, alavancas, avisos e o painel das portas
  *
- * O Tablet (TAB) substitui a antiga tela estática: mostra as instruções do andar,
- * as portas já encontradas com a fórmula substituída pelos valores conhecidos e,
- * apertando o número da porta, a tabela-verdade (custa pontos, como no jogo 2D).
- * O jogador só vê o que já DESCOBRIU no labirinto: o resto aparece como "?".
+ * Versão para exposição: o tablet saiu. Todas as portas e alavancas ficam na tela desde
+ * o começo do andar, no painel fixo da direita (painel) e nos chips da esquerda (barra).
  */
 const Hud = (() => {
   const $ = (id) => document.getElementById(id);
@@ -129,121 +127,42 @@ const Hud = (() => {
   }
   const perigo = (p) => { $("perigo").style.opacity = p.toFixed(2); };
 
-  // ---------- Tablet ----------
-  // Fórmula com os valores das alavancas já vistas; as desconhecidas viram "?".
-  function substituida(e, i) {
-    const { arvore } = e.portas[i];
-    const texto = Logica.paraTexto(arvore, (n) =>
-      e.alavancasVistas.has(n) ? `<b class="${cls(e.valores[n])}">${VF(e.valores[n])}</b>` : `<b class="oculto">?</b>`);
-    const completa = Logica.variaveis(arvore).every((n) => e.alavancasVistas.has(n));
-    const valor = Estado.portaAberta(e, i);
-    return `${texto} = ${completa ? `<b class="${cls(valor)}">${VF(valor)}</b>` : `<b class="oculto">?</b>`}`;
-  }
+  // ---------- Painel das portas (substitui o tablet) ----------
+  // Fixo na tela, com TODAS as portas do andar desde o começo: quem joga numa exposição
+  // não estudou lógica e não deve precisar abrir nada para ler as regras. Cada porta
+  // mostra três linhas: a fórmula, a leitura em português e a conta com os valores de
+  // agora (V/F coloridos), que deixa ver qual pedaço da frase está segurando a porta.
+  //   destaque: { porta: i } (a mira está na porta i) ou { alavanca: "A" } (a mira está
+  //   na alavanca A: acendem as portas em que ela aparece, ou seja, as que ela mexe).
+  // É chamado a cada quadro pela mira: só redesenha quando algo mudou.
+  let ultimoPainel = null;
+  function painel(e, destaque = null) {
+    const chave = JSON.stringify([e.indice, e.valores, [...e.seladas], destaque]);
+    if (chave === ultimoPainel) return;
+    ultimoPainel = chave;
 
-  function listaDePortas(e) {
-    return e.portas.map((p, i) => {
-      if (!e.portasVistas.has(i)) return `<li class="oculto"><span class="num">${i + 1}</span> porta não encontrada</li>`;
+    const resolvidas = e.portas.filter((_, i) => Estado.portaResolvida(e, i)).length;
+    $("painelContagem").textContent = `${resolvidas} de ${e.portas.length} abertas`;
+    $("painelPortas").innerHTML = e.portas.map((p, i) => {
       const s = Estado.situacaoPorta(e, i);
-      return `<li class="${s}"><span class="num">${i + 1}</span>
+      const aceso = destaque && (destaque.porta === i ||
+        (destaque.alavanca && Logica.variaveis(p.arvore).includes(destaque.alavanca)));
+      const conta = Logica.paraTexto(p.arvore, (n) => `<b class="${cls(e.valores[n])}">${VF(e.valores[n])}</b>`);
+      const valor = Estado.portaAberta(e, i);
+      return `<li class="${s}${aceso ? " destaque" : ""}">
+        <span class="num">${i + 1}</span>
         <span class="formula">${Logica.paraTexto(p.arvore)}</span>
         <span class="selo">${s.toUpperCase()}</span>
-        <span class="sub">${s === "selada" ? "contradição: nunca abre" : substituida(e, i)}</span></li>`;
+        <span class="palavras">${Logica.emPalavras(p.arvore)}</span>
+        <span class="conta">${conta} = <b class="${cls(valor)}">${VF(valor)}</b></span></li>`;
     }).join("");
-  }
 
-  // Mostra a avaliação da fórmula "de dentro para fora", usando os valores das
-  // alavancas já encontradas. É a mesma ideia da tabela-verdade, mas aplicada
-  // à valoração atual: o jogador vê a semântica composicional acontecendo.
-  function avaliacaoAtual(e, i) {
-    const { arvore } = e.portas[i];
-    const passos = Logica.subformulas(arvore)
-      .filter((no) => no.op !== "var")
-      .filter((no) => Logica.variaveis(no).every((n) => e.alavancasVistas.has(n)))
-      .map((no) => {
-        const valor = Logica.avaliar(no, e.valores);
-        const texto = Logica.paraTexto(no, (n) => `<b class="${cls(e.valores[n])}">${VF(e.valores[n])}</b>`);
-        return `<li><span class="formula">${texto}</span> = <b class="${cls(valor)}">${VF(valor)}</b></li>`;
-      });
-    if (!passos.length) return "";
-    return `<p class="rotulo">AVALIAÇÃO ATUAL · de dentro para fora</p><ul class="passos">${passos.join("")}</ul>`;
-  }
-
-  function tabela(e, i) {
-    const { arvore } = e.portas[i];
-    const { vars, linhas } = Logica.tabelaVerdade(arvore);
-    const sei = vars.every((n) => e.alavancasVistas.has(n));
-    let html = `<h3>Tabela-verdade — Porta ${i + 1}</h3><p class="formula grande">${Logica.paraTexto(arvore)}</p>
-      <table><thead><tr>${vars.map((v) => `<th>${v}</th>`).join("")}<th>Fórmula</th></tr></thead><tbody>`;
-    linhas.forEach((l) => {
-      const atual = sei && vars.every((v) => l.valores[v] === e.valores[v]);
-      html += `<tr class="${atual ? "atual" : ""}">` +
-        vars.map((v) => `<td class="${cls(l.valores[v])}">${VF(l.valores[v])}</td>`).join("") +
-        `<td class="${cls(l.resultado)}">${VF(l.resultado)}</td></tr>`;
-    });
-    return html + `</tbody></table><p class="nota">${sei
-      ? "A linha destacada é a situação atual das alavancas."
-      : "Encontre todas as alavancas desta fórmula para ver a linha atual."}</p>
-      ${avaliacaoAtual(e, i)}
-      <p class="teclas">[0] voltar · [1-${e.portas.length}] outra porta · [H] conectivos · [TAB] fechar</p>`;
-  }
-
-  // Referência dos cinco conectivos, gerada pelo próprio motor lógico.
-  function referencia() {
-    const itens = [
-      ["Negação", "!A", "¬A inverte o valor de A."],
-      ["Conjunção", "A & B", "A ∧ B só é verdadeira quando A e B são verdadeiras."],
-      ["Disjunção", "A | B", "A ∨ B é falsa somente quando A e B são falsas."],
-      ["Condicional", "A -> B", "A → B só é falsa quando A é verdadeira e B é falsa."],
-      ["Bicondicional", "A <-> B", "A ↔ B é verdadeira quando A e B têm o mesmo valor."],
-    ];
-    let html = `<h3>Conectivos — tabela-verdade</h3>
-      <p class="nota">Precedência: ¬, ∧, ∨, →, ↔. A condicional associa à direita:
-      A → B → C = A → (B → C). “V” = verdadeiro, “F” = falso.</p>`;
-    for (const [nome, texto, desc] of itens) {
-      const f = Logica.ler(texto);
-      const { vars, linhas } = Logica.tabelaVerdade(f);
-      html += `<p class="formula">${nome} <span class="oculto">·</span> ${Logica.paraTexto(f)}</p>
-        <p class="nota">${desc}</p>
-        <table class="referencia"><thead><tr>${vars.map((v) => `<th>${v}</th>`).join("")}<th>${Logica.paraTexto(f)}</th></tr></thead><tbody>`;
-      linhas.forEach((l) => {
-        html += "<tr>" +
-          vars.map((v) => `<td class="${cls(l.valores[v])}">${VF(l.valores[v])}</td>`).join("") +
-          `<td class="${cls(l.resultado)}">${VF(l.resultado)}</td></tr>`;
-      });
-      html += "</tbody></table>";
-    }
-    return html + `<p class="teclas">[H] voltar · [0] visão geral · [TAB] fechar</p>`;
-  }
-
-  // visao = { tipo: "geral" | "tabela" | "terminal" | "ajuda", porta }
-  function tablet(e, aberto, visao) {
-    const el = $("tablet");
-    el.hidden = !aberto;
-    if (!aberto) return;
-    el.className = visao.tipo;
-    const n = e.portas.length;
-    if (visao.tipo === "tabela") {
-      $("tabletCorpo").innerHTML = tabela(e, visao.porta);
-    } else if (visao.tipo === "terminal") {
-      $("tabletCorpo").innerHTML = `<h3>TERMINAL — PROTOCOLO IMPOSSÍVEL</h3>
-        <p>Qual porta é uma <b>contradição</b> (falsa em todas as linhas da tabela-verdade)?
-        Acertar sela a porta. <b class="f">Errar custa 1 de energia</b> e enfurece a criatura.</p>
-        <ul class="portas">${listaDePortas(e)}</ul>
-        <p class="teclas">[1-${n}] acusar porta · [H] conectivos · [TAB] sair</p>`;
-    } else if (visao.tipo === "ajuda") {
-      $("tabletCorpo").innerHTML = referencia();
-    } else {
-      // As portas vêm primeiro: são o que o jogador consulta com pressa.
-      $("tabletCorpo").innerHTML = `<h3>${e.fase.conceito}</h3>
-        <ul class="portas">${listaDePortas(e)}</ul>
-        <p class="teclas">[1-${n}] tabela-verdade (−${Estado.CUSTO_TABELA} pts na 1ª consulta) · [H] conectivos · [PgDn/PgUp] rolar · [TAB] fechar</p>
-        <p>${e.fase.texto}</p>
-        <p class="nota">¬ não · ∧ e · ∨ ou · → se...então · ↔ se e somente se<br>
-        A saída só libera com <b>todas</b> as portas abertas ou seladas ao mesmo tempo.
-        O botão “Impossível!” fica no terminal verde do andar.<br>
-        A luz do tablet atrai a criatura: leia as fórmulas num canto seguro.<br>
-        Se precisar recomeçar o andar, aperte <b>R</b>.</p>`;
-    }
+    const liberado = Estado.venceu(e);
+    const elevador = $("painelElevador");
+    elevador.textContent = liberado
+      ? "ELEVADOR LIBERADO: vá para a saída!"
+      : "Elevador: abra todas as portas ao mesmo tempo.";
+    elevador.className = liberado ? "liberado" : "";
   }
 
   // ---------- Tela de resultado (início e pausa ficam em menus.js) ----------
@@ -266,5 +185,5 @@ const Hud = (() => {
 
   const susto = (ligado) => $("susto").classList.toggle("ligado", ligado);
 
-  return { barra, aviso, limparAvisos, dica, folego, perigo, tablet, telaFim, susto, VF };
+  return { barra, aviso, limparAvisos, dica, folego, perigo, painel, telaFim, susto, VF };
 })();

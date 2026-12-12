@@ -36,7 +36,6 @@ const Mundo = (() => {
         preto: new THREE.MeshBasicMaterial({ color: 0x000000 }),
         punho: new THREE.MeshStandardMaterial({ color: 0xb01414, roughness: 0.5 }),
         trava: new THREE.MeshStandardMaterial({ color: 0xc9a416, roughness: 0.6 }),
-        telaTerminal: new THREE.MeshBasicMaterial({ map: Texturas.telaTerminal() }),
       };
     }
     return comuns;
@@ -155,15 +154,9 @@ const Mundo = (() => {
       return { nome, presa, sup, grupo: g, pivo, matLed, angulo: ANGULO[e.valores[nome]] };
     });
 
-    // ---------- Terminal "Impossível!" ----------
-    const terminal = naParede(lab.terminal, 0);
-    terminal.userData.interativo = { tipo: "terminal" };
-    terminal.add(malha(new THREE.BoxGeometry(0.7, 1.1, 0.35), m.escuro, 0, 0.55, 0.18));
-    terminal.add(malha(new THREE.BoxGeometry(0.95, 0.72, 0.4), m.escuro, 0, 1.46, 0.2));
-    terminal.add(malha(new THREE.PlaneGeometry(0.76, 0.57), m.telaTerminal, 0, 1.46, 0.405));
-    const luzTerminal = new THREE.PointLight(VERDE, 0.6, 5, 1.5);
-    luzTerminal.position.set(0, 1.5, 0.9);
-    terminal.add(luzTerminal);
+    // O terminal "Impossível!" saiu na versão para exposição (ele dependia do tablet e as
+    // fases não têm mais portas impossíveis). O labirinto ainda reserva o lugar dele
+    // (lab.terminal), para os mapas continuarem os mesmos.
 
     // ---------- Lâmpadas (as de índice ímpar estão com defeito e piscam muito) ----------
     const lampadas = lab.lampadas.map((c, k) => {
@@ -270,7 +263,6 @@ const Mundo = (() => {
         l.luz.intensity = brilho;
         l.mat.color.setScalar(0.04 + 0.96 * brilho);
       }
-      luzTerminal.intensity = apagao ? 0.15 : 0.6;
     }
 
     function descartar() {
@@ -283,8 +275,8 @@ const Mundo = (() => {
     }
 
     return {
-      lab, portas, saida, alavancas, terminal,
-      alvosDoRaio: [paredes, ...portas.map((p) => p.folha), saida.folha, ...alavancas.map((a) => a.grupo), terminal],
+      lab, portas, saida, alavancas,
+      alvosDoRaio: [paredes, ...portas.map((p) => p.folha), saida.folha, ...alavancas.map((a) => a.grupo)],
       sincronizar, atualizar, solido, passavel, portaEm, descartar,
     };
   }

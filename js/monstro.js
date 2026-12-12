@@ -19,15 +19,19 @@
  * vencível: caçando sem erros ela é mais lenta que o PASSO do jogador, e mesmo no teto
  * (com muitos erros) é mais lenta que a CORRIDA dele. O modo estudo continua desligando-a
  * (jogo3d.js nem chama atualizar).
- * Nos dois últimos andares há 2 e 3 criaturas: Monstro.quantidade define o número e
- * Monstro.paraGrupo enfraquece cada uma e escalona a trégua para o conjunto continuar
- * vencível. Cada instância tem sua própria IA (estados, rota e fôlego).
+ * Só o último andar tem 2 criaturas (versão para exposição; antes eram 2 no −1 e 3 no T):
+ * Monstro.quantidade define o número e Monstro.paraGrupo enfraquece cada uma e escalona
+ * a trégua para o conjunto continuar vencível. Cada instância tem sua própria IA.
  *
  * O caminho é recalculado a cada 0,3 s com Labirinto.caminho (A* no grid).
  * Portas fechadas são paredes para o monstro; abertas viram atalho para ele também.
- * Cada virada errada (Estado.viradasErradas) e cada acusação errada aumenta a velocidade.
- * Com o tablet aberto, caçando, ela também acelera (GANHO_TABLET): ler as fórmulas tem
- * risco, e é preciso achar um canto seguro antes. O teto continua abaixo da corrida.
+ * Cada virada errada (Estado.viradasErradas) aumenta a velocidade, até o teto.
+ *
+ * Versão para exposição: quem joga nunca estudou lógica e precisa de tempo para ler as
+ * portas no painel. Por isso a CURVA é mais branda que a original (trégua 8→4 s, caça
+ * 2,6→3,5 m/s, fareja 4→7 tiles): ela acorda mais tarde, anda mais devagar, fareja de
+ * mais perto, cansa antes e descansa mais. E ser pego só devolve o jogador ao começo do
+ * andar, sem desfazer as alavancas (jogo3d.js).
  */
 const Monstro = (() => {
   const J = typeof Jogador !== "undefined" ? Jogador : require("./jogador.js");
@@ -36,22 +40,18 @@ const Monstro = (() => {
   const PACIENCIA = 2;         // ...depois de tantos segundos longe
   const VEL_FURIA = 9;
   const GANHO_PATRULHA = 0.2, GANHO_CACA = 0.4; // m/s a mais por erro do jogador
-  // A luz do tablet atrai: caçando, ela ganha isto enquanto o tablet está aberto (sempre
-  // limitada a `tetoCaca`, que fica abaixo da corrida). Sem isso, quem não erra nunca é
-  // alcançado andando, e o momento de pensar, o coração do jogo, não tinha risco.
-  const GANHO_TABLET = 1.5;
   const ALCANCE = 1.1;         // distância em que ele pega o jogador
 
   // [primeiro andar jogado, último andar]. Cada valor cresce (ou a trégua encolhe) de um ao outro.
   const CURVA = {
-    tregua:      [8, 4],       // s parada no começo do andar
-    velPatrulha: [1.6, 2.3],   // m/s
-    velCaca:     [2.6, 3.5],   // m/s caçando, sem erros do jogador (passo dele: 4,0)
-    tetoCaca:    [5.0, 6.0],   // m/s caçando, com erros (corrida dele: 6,4)
-    fareja:      [4, 7],       // tiles de caminho para começar a caçar
-    folego:      [9, 15],      // s: duração máxima de uma caçada
-    descanso:    [13, 7],      // s sem caçar depois de desistir
-    rondaPerto:  [0.2, 0.5],   // chance de a patrulha escolher um destino perto do jogador
+    tregua:      [15, 10],     // s parada no começo do andar (e depois de pegar o jogador)
+    velPatrulha: [1.3, 1.8],   // m/s
+    velCaca:     [2.2, 2.9],   // m/s caçando, sem erros do jogador (passo dele: 4,0)
+    tetoCaca:    [3.6, 4.4],   // m/s caçando, com erros (corrida dele: 6,4)
+    fareja:      [3, 5],       // tiles de caminho para começar a caçar
+    folego:      [6, 10],      // s: duração máxima de uma caçada
+    descanso:    [18, 12],     // s sem caçar depois de desistir
+    rondaPerto:  [0.1, 0.3],   // chance de a patrulha escolher um destino perto do jogador
   };
   const FOLGA_FUGA = 0.3;      // m/s que a criatura sempre fica abaixo do passo e da corrida
   const TREGUA_MIN = 2;        // s: a trégua inicial nunca some
@@ -73,11 +73,10 @@ const Monstro = (() => {
     return p;
   }
 
-  // Quantas criaturas o andar tem: uma até o antepenúltimo, duas no penúltimo e
-  // três no último. Com qualquer número de fases, só os dois andares finais mudam.
+  // Quantas criaturas o andar tem: uma em todos, duas só no último (o clímax da saída).
+  // Versão para exposição: antes eram duas no penúltimo e três no último.
   function quantidade(indice, total) {
-    if (total <= 1 || indice < total - 2) return 1;
-    return indice === total - 1 ? 3 : 2;
+    return total > 1 && indice === total - 1 ? 2 : 1;
   }
 
   // Várias criaturas caçando ao mesmo tempo não podem somar a velocidade de uma só.
@@ -215,11 +214,11 @@ const Monstro = (() => {
 
     function velocidade(c) {
       if (c.furia) return VEL_FURIA;
-      if (modo === "caca") return Math.min(dif.tetoCaca, dif.velCaca + GANHO_CACA * c.erros + (c.tablet ? GANHO_TABLET : 0));
+      if (modo === "caca") return Math.min(dif.tetoCaca, dif.velCaca + GANHO_CACA * c.erros);
       return Math.min(4, dif.velPatrulha + GANHO_PATRULHA * c.erros);
     }
 
-    // c = { lab, passavel(tx,tz), jogador:{x,z}, tileJogador:{x,z}, furia, erros, tablet, aoPisar(dist) }
+    // c = { lab, passavel(tx,tz), jogador:{x,z}, tileJogador:{x,z}, furia, erros, aoPisar(dist) }
     // Devolve true quando o monstro alcança o jogador.
     function atualizar(dt, c) {
       relogio += dt;

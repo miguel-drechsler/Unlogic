@@ -1,4 +1,4 @@
-/* terror.css — HUD, tablet e telas do Unlogic 3D */
+/* terror.css — HUD, painel das portas e telas do Unlogic 3D */
 :root {
   --v: #35ff7a;
   --f: #ff3b30;
@@ -147,82 +147,75 @@ body.sem-trava.arrastando, body.sem-trava.arrastando #palco canvas { cursor: gra
 #rodape .som { margin-left: auto; color: var(--fraco); letter-spacing: 0.12em; }
 #rodape .som.mudo { color: var(--f); }
 
-/* ---------- Tablet ---------- */
-#tablet {
+/* ---------- Painel das portas (substitui o tablet) ----------
+   Fixo à direita durante o jogo. Letras grandes: numa exposição o jogador pode estar
+   longe da tela e ninguém ali estudou lógica. */
+#painel {
   position: absolute;
   top: 16px;
   right: 16px;
-  bottom: 60px;
-  width: min(440px, calc(100vw - 32px));
-  display: flex;
-  flex-direction: column;
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  padding: 10px 12px 12px;
   background: var(--fundo);
-  border: 2px solid #1d4a30;
-  border-radius: 10px;
-  box-shadow: 0 0 30px rgba(53, 255, 122, 0.15), inset 0 0 40px rgba(0, 0, 0, 0.6);
-  font-size: 13px;
-  line-height: 1.45;
+  border: 1px solid #1d4a30;
+  border-right: 3px solid var(--v);
+  font-size: 14px;
+  line-height: 1.4;
 }
-#tablet.terminal { border-color: var(--aviso); box-shadow: 0 0 30px rgba(255, 201, 58, 0.2); }
-#tablet.ajuda { border-color: var(--v); box-shadow: 0 0 30px rgba(53, 255, 122, 0.24); }
-#tablet header {
+#painel header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 8px 14px;
-  border-bottom: 1px solid #1d4a30;
-  font-size: 11px;
+  align-items: baseline;
+  margin-bottom: 8px;
+  font-size: 12px;
   letter-spacing: 0.18em;
   color: var(--fraco);
 }
-#tablet .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--v); animation: piscar 1.2s steps(2) infinite; }
-#tabletCorpo { padding: 12px 14px; overflow-y: auto; }
-#tablet h3 { margin: 0 0 8px; font-size: 15px; color: var(--v); }
-#tablet.terminal h3 { color: var(--aviso); }
-#tablet p { margin: 0 0 10px; }
+#painelContagem { letter-spacing: 0.06em; color: var(--tinta); }
 
-.portas { list-style: none; margin: 0 0 12px; padding: 0; }
-.portas li {
+#painelPortas { list-style: none; margin: 0 0 10px; padding: 0; }
+#painelPortas li {
   display: grid;
   grid-template-columns: 26px 1fr auto;
-  gap: 2px 8px;
+  gap: 1px 8px;
   align-items: baseline;
-  padding: 4px 8px;
-  margin-bottom: 4px;
-  border-left: 3px solid var(--fraco);
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-left: 4px solid var(--fraco);
   background: rgba(255, 255, 255, 0.03);
+  transition: background 0.15s, outline-color 0.15s;
+  outline: 2px solid transparent;
 }
-.portas li.aberta { border-left-color: var(--v); }
-.portas li.fechada { border-left-color: var(--f); }
-.portas li.selada { border-left-color: var(--aviso); }
-.portas .num { font-weight: bold; font-size: 16px; }
-.portas .formula { font-size: 15px; overflow-wrap: anywhere; }
-.portas .selo { font-size: 10px; letter-spacing: 0.12em; }
-.portas li.aberta .selo { color: var(--v); }
-.portas li.fechada .selo { color: var(--f); }
-.portas li.selada .selo { color: var(--aviso); }
-.portas .sub { grid-column: 2 / -1; font-size: 12px; color: var(--fraco); overflow-wrap: anywhere; }
+#painelPortas li.aberta { border-left-color: var(--v); }
+#painelPortas li.fechada { border-left-color: var(--f); }
+#painelPortas li.selada { border-left-color: var(--aviso); }
+/* A mira está nesta porta, ou numa alavanca que aparece nela */
+#painelPortas li.destaque { outline-color: var(--aviso); background: rgba(255, 201, 58, 0.1); }
+#painelPortas .num { grid-row: span 3; font-weight: bold; font-size: 20px; }
+#painelPortas .formula { font-size: 19px; color: #fff; overflow-wrap: anywhere; }
+#painelPortas .selo { font-size: 11px; font-weight: bold; letter-spacing: 0.12em; }
+#painelPortas li.aberta .selo { color: var(--v); }
+#painelPortas li.fechada .selo { color: var(--f); }
+#painelPortas li.selada .selo { color: var(--aviso); }
+#painelPortas .palavras { grid-column: 2 / -1; font-size: 13px; color: var(--aviso); }
+#painelPortas .conta { grid-column: 2 / -1; font-size: 14px; color: var(--fraco); overflow-wrap: anywhere; }
 
-.formula.grande { font-size: 17px; color: #fff; }
+#painelElevador { margin: 0 0 8px; font-size: 13px; color: var(--fraco); }
+#painelElevador.liberado { color: var(--v); font-weight: bold; animation: piscar 0.9s steps(2) 4; }
+#painel .legenda {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid #1d4a30;
+  font-size: 12px;
+  color: var(--fraco);
+}
+#painel .legenda b { color: var(--tinta); }
+#painel .legenda b.v { color: var(--v); }
+#painel .legenda b.f { color: var(--f); }
+
 .nota { font-size: 11px; color: var(--fraco); }
-.teclas { font-size: 11px; color: var(--aviso); }
-
-/* Avaliação passo a passo (de dentro para fora) */
-.passos { list-style: none; margin: 0 0 12px; padding: 0; font-family: var(--mono); font-size: 13px; }
-.passos li { padding: 3px 0; border-bottom: 1px dashed #1d4a30; overflow-wrap: anywhere; }
-.passos li:last-child { border-bottom: none; }
-.passos .rotulo { display: block; margin-bottom: 4px; }
-
-/* Tabela de referência dos conectivos */
-#tablet .referencia { margin-bottom: 14px; }
-#tablet .referencia th { font-size: 11px; }
-#tablet .referencia td { font-size: 13px; }
-#tablet .referencia .formula { font-size: 15px; }
-
-#tablet table { border-collapse: collapse; margin: 0 0 10px; width: 100%; }
-#tablet th, #tablet td { padding: 3px 10px; text-align: center; border: 1px solid #1d4a30; }
-#tablet th { color: var(--fraco); font-weight: normal; }
-#tablet tr.atual td { background: rgba(255, 201, 58, 0.18); font-weight: bold; }
 
 /* ==========================================================================
    Telas cheias: início, pausa e resultado
@@ -595,7 +588,8 @@ kbd {
 
 @media (max-width: 720px) {
   #rodape span { display: none; }
-  #tablet { top: auto; height: 62vh; }
+  #painel { top: auto; bottom: 40px; max-height: 45vh; font-size: 12px; }
+  #painelPortas .formula { font-size: 16px; }
   #minimapa { width: 120px; height: 120px; }
   .ficha { gap: 10px 24px; }
   .botao-andar {

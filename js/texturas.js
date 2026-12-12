@@ -136,24 +136,6 @@ const Texturas = (() => {
     return comoTextura(c);
   }
 
-  function telaTerminal() {
-    const c = tela(256, 192), g = c.getContext("2d");
-    g.fillStyle = "#020a04";
-    g.fillRect(0, 0, 256, 192);
-    g.fillStyle = "#35ff7a";
-    g.shadowColor = "#35ff7a";
-    g.shadowBlur = 8;
-    g.textAlign = "center";
-    g.font = `bold 20px ${FONTE}`;
-    g.fillText("PROTOCOLO", 128, 48);
-    g.font = `bold 34px ${FONTE}`;
-    g.fillText("IMPOSSÍVEL!", 128, 96);
-    g.font = `16px ${FONTE}`;
-    g.fillText("selar contradições", 128, 132);
-    g.fillText("> _", 128, 164);
-    return comoTextura(c);
-  }
-
   function escreverAjustado(g, texto, x, y, larguraMax, tamanho) {
     do { g.font = `bold ${tamanho}px ${FONTE}`; tamanho -= 4; }
     while (g.measureText(texto).width > larguraMax && tamanho > 20);
@@ -183,5 +165,5 @@ const Texturas = (() => {
     escreverAjustado(g, formula, w / 2, h / 2 + 30, w - 80, 104);
   }
 
-  return { azulejo, piso, teto, metal, placaLetra, telaTerminal, tela, comoTextura, desenharPainel, COR };
+  return { azulejo, piso, teto, metal, placaLetra, tela, comoTextura, desenharPainel, COR };
 })();

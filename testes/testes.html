@@ -119,6 +119,27 @@
     teste("subformulas termina na fórmula inteira",
       subsTexto[subsTexto.length - 1] === "(A ∧ B) ∨ ¬A");
 
+    // ---------- 4b. Leitura em português (painel das portas) ----------
+    teste("emPalavras: e, não, ou (com os parênteses de paraTexto)", Logica.emPalavras(arvore("A & !B | C")) === "(A e não B) ou C");
+    teste("emPalavras: negação de parêntese", Logica.emPalavras(arvore("!(C & D)")) === "não (C e D)");
+    teste("emPalavras: se… então", Logica.emPalavras(arvore("A -> B")) === "se A, então B");
+    {
+      // A leitura usa os mesmos parênteses de paraTexto: trocar as palavras de volta pelos
+      // símbolos tem que dar uma fórmula equivalente, para todas as portas de todas as fases.
+      const deVolta = (t) => t.replace(/se (.+?), então /g, "$1 -> ").replace(/ se e só se /g, " <-> ")
+        .replace(/não /g, "!").replace(/ e /g, " & ").replace(/ ou /g, " | ");
+      const ruins = [];
+      FASES.forEach((fase) => fase.portas.forEach((t) => {
+        const f = arvore(t), g = arvore(deVolta(Logica.emPalavras(f)));
+        const vars = Logica.variaveis(f);
+        for (let m = 0; m < 1 << vars.length; m++) {
+          const v = {}; vars.forEach((n, k) => { v[n] = ((m >> k) & 1) === 1; });
+          if (Logica.avaliar(f, v) !== Logica.avaliar(g, v)) { ruins.push(t); break; }
+        }
+      }));
+      teste("emPalavras não muda o sentido de nenhuma porta", ruins.length === 0, ruins.join(", "));
+    }
+
     // ---------- 5. Fases e regras ----------
     teste("há fases cadastradas", FASES.length >= 5);
     // A primeira fase jogada é o andar mais fundo; a última é o T, a saída.
@@ -133,6 +154,10 @@
       const minimo = Math.min(...e.solucoes.map(dist));
 
       teste(`fase ${i + 1}: tem solução`, e.solucoes.length > 0);
+      // Sem o tablet não há terminal "Impossível!": uma porta que nunca abre travaria o andar.
+      teste(`fase ${i + 1}: nenhuma porta é impossível (contradição)`,
+        e.portas.every((p) => p.tipo !== "contradicao"),
+        e.portas.map((p, k) => `${k + 1}:${p.tipo}`).join(" "));
       teste(`fase ${i + 1}: o estado inicial não está resolvido`,
         !Estado.venceu(e) && Estado.situacao(e) === "jogando");
       teste(`fase ${i + 1}: a energia alcança o mínimo`, minimo <= fase.energia,
@@ -187,7 +212,9 @@
         !r.correto && e.energia === antes - 1 && !e.seladas.has(inocente));
     }
     {
-      const e = Estado.criar(FASES[3], 3);
+      // As fases da exposição não têm contradições; o motor continua sabendo selá-las.
+      const comContradicao = { alavancas: { A: true }, presas: [], portas: ["A", "A & !A"], energia: 2 };
+      const e = Estado.criar(comContradicao, 0);
       const contradicao = e.portas.findIndex((p) => p.tipo === "contradicao");
       const antes = e.energia;
       const r = Estado.acusar(e, contradicao);
@@ -285,11 +312,9 @@
       const n = FASES.length;
       const q = FASES.map((_, i) => Monstro.quantidade(i, n));
       teste("criatura: um andar sozinho continua com uma criatura", Monstro.quantidade(0, 1) === 1);
-      teste("criatura: quantidade nunca diminui e termina em 3",
-        q.every((v, i) => i === 0 || v >= q[i - 1]) && q[0] === 1 && q[n - 2] === 2 && q[n - 1] === 3,
-        q.join(","));
-      teste("criatura: só os dois últimos andares têm mais de uma",
-        q.slice(0, n - 2).every((v) => v === 1), q.join(","));
+      // Versão para exposição: uma criatura por andar, duas só no último.
+      teste("criatura: uma por andar e duas só no último",
+        q.slice(0, n - 1).every((v) => v === 1) && q[n - 1] === 2, q.join(","));
 
       const ruins = [];
       for (let i = 0; i < n; i++) {
@@ -304,8 +329,8 @@
         ruins.length === 0, ruins.join(", "));
       const ultima = Monstro.dificuldade(n - 1, n);
       teste("criatura: as tréguas do grupo são escalonadas",
-        Monstro.paraGrupo(ultima, 3, 2).tregua > Monstro.paraGrupo(ultima, 3, 1).tregua &&
-        Monstro.paraGrupo(ultima, 3, 1).tregua > Monstro.paraGrupo(ultima, 3, 0).tregua);
+        Monstro.paraGrupo(ultima, 2, 1).tregua > Monstro.paraGrupo(ultima, 2, 0).tregua &&
+        Monstro.paraGrupo(ultima, 3, 2).tregua > Monstro.paraGrupo(ultima, 3, 1).tregua);
       teste("criatura: quanto mais criaturas, mais fraca cada uma",
         Monstro.paraGrupo(ultima, 3, 0).velCaca < Monstro.paraGrupo(ultima, 2, 0).velCaca);
 
